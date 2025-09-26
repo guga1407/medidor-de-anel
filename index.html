@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lunea Glam - Medidor</title>
+  <style>
+    :root {
+      --bege: #FAF9F6;
+      --dourado: #B08D2D;
+      --dourado-escuro: #8C6F1E;
+      --verde: #1e8449;
+      --preto: #222;
+    }
+    body {
+      margin: 0; padding: 0;
+      font-family: "Times New Roman", serif;
+      background: var(--bege); color: var(--preto);
+      text-align: center;
+      overflow-x: hidden;
+    }
+    header { padding: 30px 15px; }
+    .logo-text { font-size: 2.2rem; font-weight: bold; color: var(--dourado); }
+    .subtitle { font-size: 1rem; margin-top: 5px; }
+    .container { max-width: 800px; margin: 0 auto; padding: 20px; }
+    .step { margin: 20px 0; }
+    h2 { color: var(--dourado); margin-bottom: 10px; }
+    .d-none { display: none; }
+    .d-block { display: block; }
+    .btn {
+      background: var(--dourado); color: var(--bege);
+      border: none; border-radius: 6px;
+      padding: 10px 20px; margin-top: 15px;
+      cursor: pointer; font-size: 1rem; font-weight: bold;
+    }
+    .btn:hover { background: var(--dourado-escuro); }
+    .controls { display: flex; justify-content: center; gap: 15px; margin: 15px 0; }
+    .ctrl-btn {
+      border: 2px solid var(--verde);
+      background: white;
+      font-size: 1.5rem; font-weight: bold;
+      border-radius: 8px;
+      width: 50px; height: 40px;
+      color: var(--verde);
+      cursor: pointer;
+    }
+    .ctrl-btn:active { background: var(--verde); color: white; }
+    .measurer-card {
+      background: var(--verde);
+      border: 2px solid blue;
+      border-radius: 8px;
+      width: 250px; height: 157px;
+      margin: 0 auto 15px auto;
+    }
+    .measurer-ring {
+      border: 2px solid var(--dourado);
+      border-radius: 50%;
+      width: 120px; height: 120px;
+      margin: 0 auto 15px auto;
+    }
+    input[type=range] {
+      width: 80%; margin: 10px auto;
+    }
+    .progress-label {
+      list-style: none; display: flex; justify-content: center; gap: 20px;
+      font-weight: bold; padding: 0;
+    }
+    .progress-label li { color: var(--preto); }
+    .progress-label li.active { color: var(--dourado); }
+    .progress-bar { background: #ddd; height: 5px; width: 80%; margin: 10px auto; border-radius: 5px; }
+    .progress-bar-checked { background: var(--dourado); height: 5px; width: 33%; border-radius: 5px; transition: width .3s; }
+    footer { margin-top: 40px; font-size: 0.9rem; color: var(--preto); }
+    .result-final { font-size: 1.6rem; font-weight: bold; color: var(--dourado); margin-top: 20px; }
+    canvas#confetti { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 class="logo-text">LUNEA GLAM</h1>
+    <p class="subtitle">Descubra o tamanho perfeito do seu anel</p>
+  </header>
+
+  <main class="container">
+    <!-- Passo 1 -->
+    <div class="step d-block" id="passo1">
+      <h2>Passo 1</h2>
+      <p><strong>Ajuste seu cartão bancário aqui</strong></p>
+      <div id="card" class="measurer-card"></div>
+      <input type="range" id="range-cartao" min="150" max="400" value="250" />
+      <div class="controls">
+        <button class="ctrl-btn" onclick="ajustarCartao(-5)">−</button>
+        <button class="ctrl-btn" onclick="ajustarCartao(5)">+</button>
+      </div>
+      <button class="btn" onclick="proximo(2)">Próximo</button>
+    </div>
+
+    <!-- Passo 2 -->
+    <div class="step d-none" id="passo2">
+      <h2>Passo 2</h2>
+      <p><strong>Ajuste um anel aqui</strong></p>
+      <div id="anel" class="measurer-ring"></div>
+      <input type="range" id="range-anel" min="10" max="30" value="15" />
+      <div class="controls">
+        <button class="ctrl-btn" onclick="ajustarAnel(-1)">−</button>
+        <button class="ctrl-btn" onclick="ajustarAnel(1)">+</button>
+      </div>
+      <button class="btn" onclick="proximo(3)">Finalizar</button>
+    </div>
+
+    <!-- Passo 3 -->
+    <div class="step d-none" id="passo3">
+      <h2>Parabéns 🎉</h2>
+      <p>Você descobriu o tamanho do seu anel!</p>
+      <div id="resultado" class="result-final"></div>
+    </div>
+
+    <ul class="progress-label">
+      <li id="p1" class="active">1</li>
+      <li id="p2">2</li>
+      <li id="p3">3</li>
+    </ul>
+    <div class="progress-bar">
+      <div class="progress-bar-checked" id="progress"></div>
+    </div>
+  </main>
+
+  <footer>
+    <p>© 2025 Lunea Glam - Semi Joias</p>
+  </footer>
+
+  <canvas id="confetti"></canvas>
+
+  <script>
+    const card = document.getElementById("card");
+    const rangeCartao = document.getElementById("range-cartao");
+    const rangeAnel = document.getElementById("range-anel");
+    const anel = document.getElementById("anel");
+    const resultado = document.getElementById("resultado");
+
+    let fator = 1;
+    let ultimoNumero = "?";
+
+    const tabela = [
+      {min: 12.56, max: 12.91, num: 4},
+      {min: 12.92, max: 13.27, num: 5},
+      {min: 13.28, max: 13.61, num: 6},
+      {min: 13.62, max: 13.94, num: 7},
+      {min: 13.95, max: 14.24, num: 8},
+      {min: 14.25, max: 14.62, num: 9},
+      {min: 14.63, max: 14.98, num: 10},
+      {min: 14.99, max: 15.34, num: 11},
+      {min: 15.35, max: 15.70, num: 12},
+      {min: 15.71, max: 16.03, num: 13},
+      {min: 16.04, max: 16.35, num: 14},
+      {min: 16.36, max: 16.69, num: 15},
+      {min: 16.7,  max: 17.01, num: 16},
+      {min: 17.02, max: 17.33, num: 17},
+      {min: 17.34, max: 17.72, num: 18},
+      {min: 17.73, max: 18.02, num: 19},
+      {min: 18.03, max: 18.38, num: 20},
+      {min: 18.39, max: 18.71, num: 21},
+      {min: 18.72, max: 19.05, num: 22},
+      {min: 19.06, max: 19.40, num: 23},
+      {min: 19.41, max: 19.77, num: 24},
+      {min: 19.78, max: 20.14, num: 25},
+      {min: 20.15, max: 20.49, num: 26},
+      {min: 20.5,  max: 20.81, num: 27},
+      {min: 20.82, max: 21.14, num: 28},
+      {min: 21.15, max: 21.47, num: 29},
+      {min: 21.48, max: 21.78, num: 30},
+      {min: 21.79, max: 22.13, num: 31},
+      {min: 22.14, max: 22.50, num: 32},
+      {min: 22.51, max: 22.90, num: 33},
+      {min: 22.91, max: 23.30, num: 34}
+    ];
+
+    function updateCartao() {
+      const largura = rangeCartao.value;
+      card.style.width = largura + "px";
+      card.style.height = (largura / 1.585) + "px";
+      fator = largura / 85.6;
+    }
+    rangeCartao.addEventListener("input", updateCartao);
+
+    function ajustarCartao(delta) {
+      rangeCartao.value = parseInt(rangeCartao.value) + delta;
+      updateCartao();
+    }
+
+    function updateAnel() {
+      const mm = rangeAnel.value;
+      anel.style.width = (mm * fator) + "px";
+      anel.style.height = (mm * fator) + "px";
+      let num = "?";
+      for (let t of tabela) {
+        if (mm >= t.min && mm <= t.max) { num = t.num; break; }
+      }
+      ultimoNumero = num;
+    }
+    rangeAnel.addEventListener("input", updateAnel);
+
+    function ajustarAnel(delta) {
+      rangeAnel.value = parseInt(rangeAnel.value) + delta;
+      updateAnel();
+    }
+
+    function proximo(step) {
+      document.querySelectorAll('.step').forEach(s => s.classList.replace("d-block","d-none"));
+      document.getElementById("passo"+step).classList.replace("d-none","d-block");
+
+      document.querySelectorAll('.progress-label li').forEach(el=>el.classList.remove("active"));
+      document.getElementById("p"+step).classList.add("active");
+
+      const progress = document.getElementById("progress");
+      progress.style.width = (step*33.3)+"%";
+
+      if(step === 3){
+        resultado.textContent = "Nº " + ultimoNumero;
+        startConfetti();
+      }
+    }
+
+    function reiniciar() {
+      proximo(1);
+    }
+
+    // confetes
+    const confettiCanvas = document.getElementById("confetti");
+    const ctx = confettiCanvas.getContext("2d");
+    let confettiPieces = [];
+
+    function resizeCanvas() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function startConfetti() {
+      confettiPieces = Array.from({length:150}, ()=> ({
+        x: Math.random()*confettiCanvas.width,
+        y: Math.random()*confettiCanvas.height - confettiCanvas.height,
+        r: Math.random()*6+4,
+        d: Math.random()*Math.PI*2,
+        color: `hsl(${Math.random()*360},100%,50%)`,
+        tilt: Math.random()*10-10
+      }));
+      requestAnimationFrame(drawConfetti);
+    }
+
+    function drawConfetti() {
+      ctx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height);
+      confettiPieces.forEach(p=>{
+        ctx.beginPath();
+        ctx.fillStyle = p.color;
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+        ctx.fill();
+        p.y += 2;
+        p.x += Math.sin(p.d);
+        if(p.y>confettiCanvas.height) p.y = -10;
+      });
+      requestAnimationFrame(drawConfetti);
+    }
+
+    updateCartao();
+    updateAnel();
+  </script>
+</body>
+</html>
